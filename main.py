@@ -1,5 +1,6 @@
 import sys
 import json
+import curses
 import string
 from random import randrange, choice
 
@@ -12,8 +13,13 @@ dungeon_level = 1
 monsters = string.ascii_uppercase
 player_x = 0
 player_y = 0
+player_hp = 12
+player_weapon = 1
+player_armour = 1
+player_food = 1200
+player_amulet = 0
 
-#=================== FUNCTIONS ======================
+#=================== FUNCTIONS ============================
 
 def get_floor_tiles():
   floor_tiles = []
@@ -40,6 +46,7 @@ def get_blocking_tiles():
 #=========================== LEVEL INIT ==============================    
 
 def fill_dungeon():
+    global player_x, player_y
     stair_pos = choice(get_floor_tiles())
     dungeon[stair_pos[1]][stair_pos[0]] = '%'
 
@@ -63,9 +70,11 @@ def fill_dungeon():
         monster_pos = choice(get_floor_tiles())
         dungeon[monster_pos[1]][monster_pos[0]] = monster
     for i in range(guard_monsters):
-        monster = choice(monsters[dungeon_level - 1: dungeon_level +3])
-        monster_pos = choice(get_blocking_tiles())
-        dungeon[monster_pos[1]][monster_pos[0]] = monster
+        blocking_tiles = get_blocking_tiles()
+        if blocking_tiles:
+            monster = choice(monsters[dungeon_level - 1: dungeon_level +3])
+            monster_pos = choice(blocking_tiles)
+            dungeon[monster_pos[1]][monster_pos[0]] = monster
     if dungeon_level == AMULET_LEVEL:
         amulet_pos = choice(get_floor_tiles())
         dungeon[amulet_pos[1]][amulet_pos[0]] = '!'
@@ -143,8 +152,8 @@ def make_level():
         for c in range(3):
             w = randrange(10, 20)
             h = randrange(5, 7)
-            x = randrange(c*27, c*27+(26-w))
-            y = randrange(r*8, r*8+(7-h))
+            x = randrange(c*26, c*26+(26-w))
+            y = randrange(r*7, r*7+(8-h))
             doors_v.append([x + w -1, y + int(h/2)])
             doors_h.append([x+int(w/2), y+h-1])
             make_room(x, y, w, h)
@@ -153,15 +162,37 @@ def make_level():
 
     fill_dungeon()
 
+def render_level(screen):
+    curses.curs_set(0)
+    screen.move(0, 0)
+    for row in range(ROWS):
+        for col in range(COLS):
+            screen.addch(row, col, dungeon[row][col])
+        screen.clrtoeol()
+
+    screen.addstr(23, 0, f'Level: {dungeon_level} HP: {player_hp} Attack: {player_weapon} Defense: {player_armour} Amulet of YENDOR: {player_amulet} Food: {player_food}')
+    screen.clrtoeol()
+
+    screen.addch(player_y, player_x, '@')
+    screen.move(player_y, player_x)
+    curses.curs_set(1)
+    screen.refresh()
+
+
+
 #=========================== MAIN LOOP ==================
+def main(screen):
+    screen.nodelay(1)
+    curses.noecho()
+    curses.raw()
+    screen.keypad(1)
+    curses.start_color()
+    curses.use_default_colors()
 
-def print_level():
-    for row in dungeon:
-        for col in row:
-            print(col, end = '')
-        print()
-
-while True:
     make_level()
-    print_level()  
-    input()
+
+    while True:
+        render_level(screen)
+        if screen.getch() == ord('q'): break
+
+curses.wrapper(main)
