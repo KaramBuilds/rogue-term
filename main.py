@@ -5,7 +5,7 @@ import string
 from random import randrange, choice
 
 ROWS = 23
-COLS = 79
+COLS = 80
 AMULET_LEVEL = 1
 
 dungeon = [[' ']*COLS for i in range(ROWS)]
@@ -17,9 +17,10 @@ player_hp = 12
 player_weapon = 1
 player_armour = 1
 player_food = 1200
+player_steps = 0
 player_amulet = 0
 
-#=================== FUNCTIONS ============================
+#======================= FUNCTIONS ============================
 
 def get_floor_tiles():
   floor_tiles = []
@@ -163,26 +164,65 @@ def make_level():
     fill_dungeon()
 
 def render_level(screen):
+    max_y, max_x = screen.getmaxyx()
+
+
+    if max_y < ROWS + 1 or max_x < COLS:
+        screen.clear()
+        msg = (
+            f'Terminal too small ({max_x} x {max_y}). Resize to atleast'
+            f'{COLS}x{ROWS + 1}.'
+        )
+        screen.addstr(0, 0, msg[: max_x - 1])
+        screen.refresh()
+        return
+
     curses.curs_set(0)
-    screen.move(0, 0)
     for row in range(ROWS):
         for col in range(COLS):
             screen.addch(row, col, dungeon[row][col])
-        screen.clrtoeol()
-
-    screen.addstr(23, 0, f'Level: {dungeon_level} HP: {player_hp} Attack: {player_weapon} Defense: {player_armour} Amulet of YENDOR: {player_amulet} Food: {player_food}')
+    status = (
+        f'Level: {dungeon_level}    HP: {player_hp} Attack: {player_weapon} Defense: {player_armour}    Amulet of YENDOR: {player_amulet}    Food: {player_food}'
+    )
+    screen.addstr(ROWS, 0, status[: COLS - 1])
     screen.clrtoeol()
 
-    screen.addch(player_y, player_x, '@')
-    screen.move(player_y, player_x)
-    curses.curs_set(1)
+    screen.addch(player_y, player_x, "@")
     screen.refresh()
 
+#========================= TAKE INPUT ============================
 
+MOVES = {
+    ord("h"): (-1, 0),
+    ord("j"): (0, 1),
+    ord("k"): (1, 0),
+    ord("l"): (1, 0),
+    ord("y"): (-1, -1),
+    ord("u"): (1, -1),
+    ord("b"): (-1, 1),
+    ord("n"): (1, 1),
+}
+
+def read_key(screen):
+    global player_x, player_y, player_hp, player_food, player_steps
+    ch = -1
+    while ch == -1: ch = screen.getch() 
+
+    if ch in [
+        ord("h"),
+        ord("j"),
+        ord("k"),
+        ord("l"),
+        ord("y"),
+        ord("u"),
+        ord("b"),
+        ord("n"),
+    ]:
+        # must add, this pass is temp., dont plan to run with it
+        pass
 
 #=========================== MAIN LOOP ==================
 def main(screen):
-    screen.nodelay(1)
     curses.noecho()
     curses.raw()
     screen.keypad(1)
