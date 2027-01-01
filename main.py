@@ -6,9 +6,10 @@ from random import randrange, choice
 
 ROWS = 23
 COLS = 80
-AMULET_LEVEL = 1
+AMULET_LEVEL = 3
 
 dungeon = [[' ']*COLS for i in range(ROWS)]
+monster_hp = {}
 dungeon_level = 1
 monsters = string.ascii_uppercase
 player_x = 0
@@ -48,6 +49,8 @@ def get_blocking_tiles():
 
 def fill_dungeon():
     global player_x, player_y
+    monster_hp.clear()
+
     stair_pos = choice(get_floor_tiles())
     dungeon[stair_pos[1]][stair_pos[0]] = '%'
 
@@ -193,33 +196,91 @@ def render_level(screen):
 #========================= TAKE INPUT ============================
 
 MOVES = {
-    ord("h"): (-1, 0),
-    ord("j"): (0, 1),
-    ord("k"): (1, 0),
-    ord("l"): (1, 0),
-    ord("y"): (-1, -1),
-    ord("u"): (1, -1),
-    ord("b"): (-1, 1),
-    ord("n"): (1, 1),
+    curses.KEY_LEFT: (-1, 0),
+    curses.KEY_DOWN: (0, 1),
+    curses.KEY_UP: (0, -1),
+    curses.KEY_RIGHT: (1, 0),
 }
+
 
 def read_key(screen):
     global player_x, player_y, player_hp, player_food, player_steps
-    ch = -1
-    while ch == -1: ch = screen.getch() 
+    global dungeon_level, player_weapon, player_armour, player_amulet
 
-    if ch in [
-        ord("h"),
-        ord("j"),
-        ord("k"),
-        ord("l"),
-        ord("y"),
-        ord("u"),
-        ord("b"),
-        ord("n"),
-    ]:
-        # must add, this pass is temp., dont plan to run with it
-        pass
+    ch = -1
+    while ch == -1:
+        ch = screen.getch()
+
+    if ch == ord('q'):
+        return False
+
+    if ch in MOVES:
+        dx, dy = MOVES[ch]
+        new_x = player_x + dx
+        new_y = player_y + dy
+
+        if 0 <= new_x < COLS and 0 <= new_y < ROWS:
+            target_tile = dungeon[new_y][new_x]
+            if target_tile in monsters:
+                pos = (new_x, new_y)
+                tier = monsters.index(target_tile) + 1
+
+                if pos not in monster_hp:
+                    monster_hp[pos] = tier * 3
+
+                dmg_to_monster = randrange(1, player_weapon + 3)
+                monster_hp[pos] -= dmg_to_monster
+
+                if monster_hp[pos] <= 0:
+                    del monster_hp[pos]
+                    dungeon[new_y][new_x] = '.'
+                    player_x = new_x
+                    player_y = new_y
+                else:
+                    raw_dmg = randrange(1, tier + 2)
+                    dmg_to_player = max(1, raw_dmg - (player_armour - 1))
+                    player_hp -= dmg_to_player
+                    if player_hp <= 0:
+                        return "DEAD"
+
+                player_steps += 1
+                player_food = max(0, player_food - 1)
+                return True
+            if target_tile not in ['|', '-', ' ']:
+                if target_tile == '%':
+                    if dungeon_level == AMULET_LEVEL and player_amulet == 1:
+                        return "WIN"
+                    elif dungeon_level < AMULET_LEVEL:
+                        dungeon_level += 1
+                        make_level()
+                        return True
+                    else:
+                        return True
+
+                if target_tile == '*':
+                    player_food += 400
+                    dungeon[new_y][new_x] = '.'
+                elif target_tile == ')':
+                    player_weapon += 1
+                    dungeon[new_y][new_x] = '.'
+                elif target_tile == ']':
+                    player_armour += 1
+                    dungeon[new_y][new_x] = '.'
+                elif target_tile == '!':
+                    player_amulet = 1
+                    dungeon[new_y][new_x] = '.'
+
+                player_x = new_x
+                player_y = new_y
+                player_steps += 1
+                player_food = max(0, player_food - 1)
+
+                if player_food > 0 and player_steps % 10 == 0 and player_hp < 12:
+                    player_hp += 1
+
+    return True
+
+        
 
 #=========================== MAIN LOOP ==================
 def main(screen):
@@ -233,6 +294,20 @@ def main(screen):
 
     while True:
         render_level(screen)
-        if screen.getch() == ord('q'): break
+        result = read_key(screen)
+        if result == "WIN":
+            screen.clear()
+            screen.addstr(ROWS // 2, (COLS - 37) // 2, "VICTORY! You escaped with the Amulet!")
+            screen.refresh()
+            screen.getch()
+            break
+        elif result == "DEAD":
+            screen.clear()
+            screen.addstr(ROWS // 2, (COLS - 28) // 2, "GAME OVER! You were slain...")
+            screen.refresh()
+            screen.getch()
+            break
+        if not result:
+            break
 
 curses.wrapper(main)
